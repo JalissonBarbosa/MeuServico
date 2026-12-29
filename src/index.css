@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Tokens da página "Identidade visual" do protótipo aprovado. */
+@theme {
+  --font-sans: 'Inter Variable', sans-serif;
+
+  --color-marinho: #111f33;
+  --color-marinho-claro: #25364e;
+  --color-ouro: #f1c55a;
+  --color-ouro-forte: #e8b641;
+  --color-fundo: #f4f6f9;
+  --color-verde: #13735a;
+  --color-verde-claro: #e6f4ee;
+  --color-vermelho: #ad3939;
+  --color-vermelho-claro: #fbecec;
+  --color-ambar: #7a4f0b;
+  --color-ambar-claro: #fcf1db;
+  --color-tinta: #17263b;
+  --color-secundario: #52637a;
+  --color-borda: #dfe6ee;
+  --color-azul: #6884a9;
+  --color-azul-claro: #eaf0f9;
+  --color-cinza-claro: #eef2f7;
+  --color-grafico-faturamento: #253d60;
+  --color-grafico-despesas: #7e98ba;
+  --color-grafico-lucro: #25886c;
+
+  --text-rotulo: 11px;
+  --text-rotulo--line-height: 16px;
+  --text-apoio: 12px;
+  --text-apoio--line-height: 18px;
+  --text-corpo: 14px;
+  --text-corpo--line-height: 21px;
+  --text-secao: 19px;
+  --text-secao--line-height: 26px;
+  --text-valor: 32px;
+  --text-valor--line-height: 40px;
+  --text-titulo: 36px;
+  --text-titulo--line-height: 44px;
+
+  --radius-controle: 9px;
+  --radius-superficie: 14px;
+  --shadow-cartao: 0 2px 8px rgb(17 31 51 / 5.5%);
+}
+
+@layer base {
+  body {
+    @apply bg-fundo font-sans text-corpo text-tinta antialiased;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-azul);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(17 31 51 / 55%);
+  }
+}
+
+@utility rotulo {
+  @apply text-rotulo font-semibold tracking-[0.1em] uppercase;
+}
