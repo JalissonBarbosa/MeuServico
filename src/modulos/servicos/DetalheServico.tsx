@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Botao } from '../../componentes/Botao'
@@ -6,6 +6,7 @@ import { Cabecalho } from '../../componentes/Cabecalho'
 import { Cartao } from '../../componentes/Cartao'
 import { Confirmacao } from '../../componentes/Confirmacao'
 import { SeloStatus } from '../../componentes/SeloStatus'
+import { mensagemDe } from '../../dados/erros'
 import { armazenamento } from '../../dados/armazenamento'
 import { useDados } from '../../dados/useDados'
 import { calcularResumo, formatarMargem, formatarReais } from '../../dominio/financeiro'
@@ -17,7 +18,7 @@ export function DetalheServico() {
   const { id } = useParams()
   const dados = useDados()
   const navegar = useNavigate()
-  const { abrirServico, abrirDespesa } = useFormularios()
+  const { abrirServico, abrirDespesa, avisar } = useFormularios()
   const [excluir, setExcluir] = useState<'servico' | Despesa | null>(null)
 
   const voltar = (
@@ -67,8 +68,25 @@ export function DetalheServico() {
           </>
         }
       />
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <SeloStatus status={servico.status} />
+        {servico.status === 'andamento' && (
+          <>
+            <Botao
+              variante="secundario"
+              onClick={() => {
+                try {
+                  armazenamento.salvarServico({ ...servico, status: 'concluido' })
+                  avisar('Serviço concluído. Ele já entra nos resultados.')
+                } catch (e) {
+                  avisar(mensagemDe(e))
+                }
+              }}>
+              <Check size={16} aria-hidden /> Marcar como concluído
+            </Botao>
+            <p className="text-apoio text-secundario">Entra nos resultados depois de concluído.</p>
+          </>
+        )}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">

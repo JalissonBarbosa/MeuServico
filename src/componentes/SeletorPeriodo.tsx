@@ -1,18 +1,18 @@
 import { Calendar, ChevronDown } from 'lucide-react'
-import { anoMes, nomeMes, type Mes } from '../../dominio/periodo'
+import { descreverPeriodo, type Periodo } from '../dominio/periodo'
 
-const rotulo = (mes: Mes) => {
-  const nome = nomeMes(mes)
-  return `${nome[0].toUpperCase()}${nome.slice(1)} de ${anoMes(mes)}`
+const rotulo = (periodo: Periodo) => {
+  const texto = descreverPeriodo(periodo)
+  return texto[0].toUpperCase() + texto.slice(1)
 }
 
 interface Props {
-  mes: Mes
-  meses: Mes[]
-  aoMudar: (mes: Mes) => void
+  periodo: Periodo
+  opcoes: Periodo[]
+  aoMudar: (periodo: Periodo) => void
 }
 
-export function SeletorPeriodo({ mes, meses, aoMudar }: Props) {
+export function SeletorPeriodo({ periodo, opcoes, aoMudar }: Props) {
   return (
     <div className="relative">
       <Calendar
@@ -22,12 +22,12 @@ export function SeletorPeriodo({ mes, meses, aoMudar }: Props) {
       />
       <select
         aria-label="Período"
-        value={mes}
+        value={periodo}
         onChange={(e) => aoMudar(e.target.value)}
         className="h-11 w-full cursor-pointer appearance-none rounded-controle border border-borda bg-white pr-10 pl-10 text-base font-semibold sm:text-corpo">
-        {meses.map((m) => (
-          <option key={m} value={m}>
-            {rotulo(m)}
+        {opcoes.map((opcao) => (
+          <option key={opcao} value={opcao}>
+            {rotulo(opcao)}
           </option>
         ))}
       </select>

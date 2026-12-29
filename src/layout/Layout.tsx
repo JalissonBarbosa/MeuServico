@@ -103,13 +103,22 @@ export function Layout() {
   const { pathname } = useLocation()
   const navegar = useNavigate()
   const [menuAberto, setMenuAberto] = useState(false)
+  const [aviso, setAviso] = useState<{ texto: string } | null>(null)
   const [aberto, setAberto] = useState<Aberto>(null)
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
 
+  useEffect(() => {
+    if (!aviso) return
+    const relogio = setTimeout(() => setAviso(null), 4000)
+    return () => clearTimeout(relogio)
+  }, [aviso])
+
+  const avisar = (texto: string) => setAviso({ texto })
   const formularios: Formularios = {
+    avisar,
     abrirServico: (servico) => setAberto({ tipo: 'servico', servico }),
     abrirDespesa: (inicial) => setAberto({ tipo: 'despesa', inicial }),
   }
@@ -140,12 +149,21 @@ export function Layout() {
         <Outlet context={formularios} />
       </main>
 
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-5 z-20 flex justify-center">
+        {aviso && (
+          <p className="rounded-controle bg-marinho px-4 py-3 font-medium text-white shadow-lg">
+            {aviso.texto}
+          </p>
+        )}
+      </div>
+
       {aberto?.tipo === 'servico' && (
         <FormServico
           servico={aberto.servico}
           aoFechar={fechar}
           aoSalvar={(id) => {
             fechar()
+            avisar('Serviço salvo.')
             navegar(`/servicos/${id}`)
           }}
         />
@@ -154,6 +172,10 @@ export function Layout() {
         <FormDespesa
           inicial={aberto.inicial}
           aoFechar={fechar}
+          aoSalvar={() => {
+            fechar()
+            avisar('Despesa salva.')
+          }}
           aoCriarServico={() => setAberto({ tipo: 'servico' })}
         />
       )}

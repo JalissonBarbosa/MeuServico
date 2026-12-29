@@ -12,9 +12,11 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { AvisoDados } from '../../componentes/AvisoDados'
 import { Botao } from '../../componentes/Botao'
 import { Cabecalho } from '../../componentes/Cabecalho'
 import { Cartao } from '../../componentes/Cartao'
+import { SeletorPeriodo } from '../../componentes/SeletorPeriodo'
 import { TabelaServicos } from '../../componentes/TabelaServicos'
 import { armazenamento } from '../../dados/armazenamento'
 import { mensagemDe } from '../../dados/erros'
@@ -23,7 +25,6 @@ import { formatarMargem, formatarReais } from '../../dominio/financeiro'
 import { anoMes, mesesDisponiveis, mesInicial, nomeMes, resumirMes, ultimoDia } from '../../dominio/periodo'
 import { useFormularios } from '../../layout/formularios'
 import { GraficoSemanas } from './GraficoSemanas'
-import { SeletorPeriodo } from './SeletorPeriodo'
 
 function Indicador(props: {
   nome: string
@@ -116,8 +117,8 @@ export function Inicio() {
         acoes={
           <>
             <SeletorPeriodo
-              mes={mes}
-              meses={meses}
+              periodo={mes}
+              opcoes={meses}
               aoMudar={(novo) => setBusca({ mes: novo }, { replace: true })}
             />
             <Botao onClick={() => abrirServico()}>
@@ -128,6 +129,8 @@ export function Inicio() {
       />
 
       {servicos.length === 0 && <PrimeiroUso aoCadastrar={() => abrirServico()} />}
+
+      <AvisoDados />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Indicador
@@ -223,7 +226,7 @@ export function Inicio() {
         </p>
         {exemplo && (
           <Link to="/configuracoes" className="underline">
-            Dados ilustrativos: apagar para começar
+            Inclui dados ilustrativos: remover
           </Link>
         )}
       </footer>

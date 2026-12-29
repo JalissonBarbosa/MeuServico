@@ -1,22 +1,37 @@
 import { Copy, Download, Trash2, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { version } from '../../../package.json'
 import { Botao } from '../../componentes/Botao'
 import { Cabecalho } from '../../componentes/Cabecalho'
 import { Cartao } from '../../componentes/Cartao'
 import { Confirmacao } from '../../componentes/Confirmacao'
 import { armazenamento } from '../../dados/armazenamento'
-import { mensagemDe } from '../../dados/erros'
+import { registrarCopia, useUltimaCopia } from '../../dados/lembrete'
 import { useDados } from '../../dados/useDados'
-import { hoje } from '../../dominio/periodo'
+import { formatarData, hoje } from '../../dominio/periodo'
 import { CATEGORIAS } from '../../dominio/tipos'
-import { version } from '../../../package.json'
+import { useFormularios } from '../../layout/formularios'
+import { RestaurarCopia } from './RestaurarCopia'
+
+const ORIENTACOES = [
+  ['Onde ficam', 'Seus registros são salvos no navegador que você está usando agora.'],
+  ['Outro aparelho', 'Celular e computador não trocam dados sozinhos. Use sempre o mesmo.'],
+  ['Cuidado ao limpar', 'Apagar os dados do navegador também apaga seus registros.'],
+  ['Guarde cópias', 'Baixe uma cópia por semana e envie para você mesmo por e-mail ou mensagem.'],
+  ['Se precisar voltar', 'Use Restaurar cópia aqui mesmo, neste ou em outro aparelho.'],
+  [
+    'No iPhone',
+    'Antes de começar, adicione o site à Tela de Início e abra sempre por lá. No Safari, sites sem uso por alguns dias podem perder os registros.',
+  ],
+]
 
 export function Configuracoes() {
-  const { servicos, despesas } = useDados()
-  const arquivo = useRef<HTMLInputElement>(null)
-  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null)
-  const [copiaLida, setCopiaLida] = useState<string | null>(null)
-  const [apagar, setApagar] = useState(false)
+  const { servicos, despesas, exemplo } = useDados()
+  const ultimaCopia = useUltimaCopia()
+  const { avisar } = useFormularios()
+  const [janela, setJanela] = useState<'restaurar' | 'exemplos' | 'apagar' | null>(null)
+  const [erro, setErro] = useState('')
+  const vazio = servicos.length === 0
 
   function baixar() {
     const url = URL.createObjectURL(new Blob([armazenamento.exportar()], { type: 'application/json' }))
@@ -25,14 +40,18 @@ export function Configuracoes() {
     link.download = `meu-servico-${hoje()}.json`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    registrarCopia()
+    setErro('')
   }
 
   async function copiar() {
     try {
       await navigator.clipboard.writeText(armazenamento.exportar())
-      setAviso({ texto: 'Dados copiados. Cole em uma mensagem ou nota para guardar.' })
+      registrarCopia()
+      setErro('')
+      avisar('Dados copiados. Cole em uma mensagem para guardar.')
     } catch {
-      setAviso({ texto: 'O navegador não permitiu copiar.', erro: true })
+      setErro('O navegador não permitiu copiar. Use Baixar cópia.')
     }
   }
 
@@ -40,47 +59,39 @@ export function Configuracoes() {
     <>
       <Cabecalho rotulo="Configurações" titulo="Configurações" />
 
-      <Cartao className="p-5">
-        <h2 className="text-secao font-semibold">Seus dados</h2>
-        <p className="mt-1 max-w-[70ch] text-secundario">
-          Serviços: {servicos.length}. Despesas: {despesas.length}. Tudo fica salvo <b>só neste navegador</b>:
-          não aparece em outro aparelho e some se os dados do navegador forem limpos. Guarde uma cópia
-          com frequência.
+      <Cartao className="p-4 sm:p-5">
+        <h2 className="text-secao font-semibold">Cópia de segurança</h2>
+        <p className="mt-1 text-secundario">
+          Neste navegador: {servicos.length} serviço(s) e {despesas.length} despesa(s). Última cópia:{' '}
+          {ultimaCopia ? formatarData(hoje(new Date(ultimaCopia))) : 'nenhuma ainda'}.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Botao onClick={baixar}>
+          <Botao onClick={baixar} disabled={vazio}>
             <Download size={16} aria-hidden /> Baixar cópia
           </Botao>
-          <Botao variante="secundario" onClick={copiar}>
+          <Botao variante="secundario" onClick={copiar} disabled={vazio}>
             <Copy size={16} aria-hidden /> Copiar dados
           </Botao>
-          <Botao variante="secundario" onClick={() => arquivo.current?.click()}>
+          <Botao variante="secundario" onClick={() => setJanela('restaurar')}>
             <Upload size={16} aria-hidden /> Restaurar cópia
           </Botao>
-          <Botao variante="perigo" onClick={() => setApagar(true)}>
-            <Trash2 size={16} aria-hidden /> Apagar tudo
-          </Botao>
-          <input
-            ref={arquivo}
-            type="file"
-            accept=".json,application/json"
-            aria-label="Arquivo da cópia"
-            className="hidden"
-            onChange={async (e) => {
-              const escolhido = e.target.files?.[0]
-              e.target.value = ''
-              if (escolhido) setCopiaLida(await escolhido.text())
-            }}
-          />
         </div>
-        {aviso && (
-          <p role="status" className={`mt-3 ${aviso.erro ? 'text-vermelho' : 'text-verde'}`}>
-            {aviso.texto}
-          </p>
-        )}
+        {erro && <p role="alert" className="mt-3 text-vermelho">{erro}</p>}
       </Cartao>
 
-      <Cartao className="p-5">
+      <Cartao className="p-4 sm:p-5">
+        <h2 className="text-secao font-semibold">Como seus dados são guardados</h2>
+        <dl className="mt-3 grid gap-x-8 gap-y-4 md:grid-cols-2">
+          {ORIENTACOES.map(([titulo, texto]) => (
+            <div key={titulo}>
+              <dt className="font-semibold">{titulo}</dt>
+              <dd className="text-secundario">{texto}</dd>
+            </div>
+          ))}
+        </dl>
+      </Cartao>
+
+      <Cartao className="p-4 sm:p-5">
         <h2 className="text-secao font-semibold">Categorias de despesas</h2>
         <ul className="mt-3 flex flex-wrap gap-2">
           {Object.values(CATEGORIAS).map((nome) => (
@@ -91,33 +102,54 @@ export function Configuracoes() {
         </ul>
       </Cartao>
 
+      {!vazio && (
+        <Cartao className="p-4 sm:p-5">
+          <h2 className="text-secao font-semibold">Limpar registros</h2>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {exemplo && (
+              <Botao variante="secundario" onClick={() => setJanela('exemplos')}>
+                Remover só os exemplos
+              </Botao>
+            )}
+            <Botao variante="perigo" onClick={() => setJanela('apagar')}>
+              <Trash2 size={16} aria-hidden /> Apagar tudo
+            </Botao>
+          </div>
+        </Cartao>
+      )}
+
       <p className="text-apoio text-secundario">Meu Serviço, versão {version}</p>
 
-      {copiaLida !== null && (
-        <Confirmacao
-          titulo="Restaurar esta cópia?"
-          texto="Os dados atuais deste navegador serão substituídos pelos da cópia."
-          acao="Substituir dados"
-          aoFechar={() => setCopiaLida(null)}
-          aoConfirmar={() => {
-            try {
-              armazenamento.importar(copiaLida)
-              setAviso({ texto: 'Cópia restaurada.' })
-            } catch (e) {
-              setAviso({ texto: mensagemDe(e), erro: true })
-            }
+      {janela === 'restaurar' && (
+        <RestaurarCopia
+          aoFechar={() => setJanela(null)}
+          aoRestaurar={() => {
+            setJanela(null)
+            avisar('Cópia restaurada.')
           }}
         />
       )}
-      {apagar && (
+      {janela === 'exemplos' && (
         <Confirmacao
-          titulo="Apagar todos os dados?"
-          texto="Todos os serviços e despesas deste navegador serão apagados. Não dá para desfazer."
+          titulo="Remover os exemplos?"
+          texto="Os serviços de exemplo e as despesas deles serão apagados. Os serviços que você cadastrou continuam."
+          acao="Remover exemplos"
+          aoFechar={() => setJanela(null)}
+          aoConfirmar={() => {
+            armazenamento.removerExemplos()
+            avisar('Exemplos removidos.')
+          }}
+        />
+      )}
+      {janela === 'apagar' && (
+        <Confirmacao
+          titulo="Apagar todos os registros?"
+          texto={`Serão apagados ${servicos.length} serviço(s) e ${despesas.length} despesa(s). Não dá para desfazer. Se quiser guardá-los, cancele e baixe uma cópia antes.`}
           acao="Apagar tudo"
-          aoFechar={() => setApagar(false)}
+          aoFechar={() => setJanela(null)}
           aoConfirmar={() => {
             armazenamento.apagarTudo()
-            setAviso({ texto: 'Dados apagados.' })
+            avisar('Registros apagados.')
           }}
         />
       )}
