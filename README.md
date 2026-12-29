@@ -7,8 +7,8 @@ Sistema Web de gestão financeira e acompanhamento de serviços para um profissi
 - **Início:** faturamento, despesas, lucro, margem, gráfico semanal e serviços recentes, por mês.
 - **Serviços:** cadastro, edição, exclusão, pesquisa, filtro por status e detalhes.
 - **Despesas:** registro por categoria, sempre ligadas a um serviço.
-- **Configurações:** cópia de segurança, restauração e limpeza dos dados.
-- **Relatórios:** só a navegação está pronta.
+- **Relatórios:** faturamento, despesas, lucro, margem, quantidade e resultado de cada serviço, por mês, ano ou todo o período.
+- **Configurações:** cópia de segurança, restauração, orientações sobre os dados e limpeza.
 
 ## Onde os dados ficam
 
@@ -16,10 +16,14 @@ Só no navegador em que foram digitados (`localStorage`). Isso significa que:
 
 - não aparecem em outro celular ou computador;
 - somem se os dados do navegador forem limpos;
-- no iPhone, o Safari pode apagá-los após 7 dias de uso do navegador sem abrir o site (adicionar o site à Tela de Início evita isso);
+- no iPhone, o Safari pode apagá-los após 7 dias de uso do navegador sem abrir o site (adicionar o site à Tela de Início evita isso, mas os dados de lá são separados dos do Safari: escolha um e use sempre o mesmo);
 - não há login: quem usar o mesmo navegador vê os dados, mas o link sozinho não mostra nada a ninguém.
 
-Use **Configurações → Baixar cópia** com frequência.
+Use **Configurações → Baixar cópia** com frequência. O Início lembra quando a última cópia tem 7 dias ou mais.
+
+Os dados também dependem do endereço do site: ao trocar de endereço, é preciso baixar uma cópia no antigo e restaurar no novo.
+
+Ao mudar o formato dos dados, mantenha a chave `meu-servico:dados` e converta os registros antigos. Atualizar o sistema nunca deve apagar o que o cliente cadastrou.
 
 ## Executar
 
