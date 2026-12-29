@@ -6,16 +6,17 @@ import { armazenamento } from '../../dados/armazenamento'
 import { mensagemDe } from '../../dados/erros'
 import { useDados } from '../../dados/useDados'
 import { lerReais, paraCampo } from '../../dominio/financeiro'
-import { formatarData, hoje, ordenarRecentes } from '../../dominio/periodo'
+import { DATA_MAXIMA, DATA_MINIMA, dataValida, formatarData, hoje, ordenarRecentes } from '../../dominio/periodo'
 import { CATEGORIAS, type Despesa } from '../../dominio/tipos'
 
 interface Props {
   inicial?: Despesa | { servicoId: string }
   aoFechar: () => void
+  aoSalvar: () => void
   aoCriarServico: () => void
 }
 
-export function FormDespesa({ inicial, aoFechar, aoCriarServico }: Props) {
+export function FormDespesa({ inicial, aoFechar, aoSalvar, aoCriarServico }: Props) {
   const existente = inicial && 'id' in inicial ? inicial : undefined
   const servicos = ordenarRecentes(useDados().servicos)
   const [servicoId, setServicoId] = useState(inicial?.servicoId ?? '')
@@ -44,7 +45,7 @@ export function FormDespesa({ inicial, aoFechar, aoCriarServico }: Props) {
   function salvar(e: FormEvent) {
     e.preventDefault()
     setTentou(true)
-    if (!servicoId || !centavos || !data) return
+    if (!servicoId || !centavos || !dataValida(data)) return
     try {
       armazenamento.salvarDespesa({
         id: existente?.id,
@@ -54,7 +55,7 @@ export function FormDespesa({ inicial, aoFechar, aoCriarServico }: Props) {
         data,
         descricao: descricao.trim(),
       })
-      aoFechar()
+      aoSalvar()
     } catch (falha) {
       setErro(mensagemDe(falha))
     }
@@ -94,7 +95,9 @@ export function FormDespesa({ inicial, aoFechar, aoCriarServico }: Props) {
           <Campo
             rotulo="Data"
             type="date"
-            erro={tentou && !data ? 'Informe a data.' : undefined}
+            min={DATA_MINIMA}
+            max={DATA_MAXIMA}
+            erro={tentou && !dataValida(data) ? 'Informe uma data entre 2000 e 2099.' : undefined}
             value={data}
             onChange={(e) => setData(e.target.value)}
           />

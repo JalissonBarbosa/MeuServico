@@ -35,3 +35,5 @@ export const despesasExemplo: Despesa[] = linhas.flatMap(([, , dia, , despesas],
     { ...comum, id: `exemplo-${i}-b`, categoria: 'combustivel', valor: combustivel * 100 },
   ]
 })
+
+export const ehExemplo = (servico: Servico) => servico.id.startsWith('exemplo-')

@@ -1,5 +1,6 @@
+import { dataValida } from '../dominio/periodo'
 import { STATUS, type Despesa, type Servico } from '../dominio/tipos'
-import { despesasExemplo, servicosExemplo } from './exemplo'
+import { despesasExemplo, ehExemplo, servicosExemplo } from './exemplo'
 
 /**
  * Salvamento no próprio navegador (localStorage).
@@ -22,30 +23,37 @@ const VAZIO: Dados = { versao: 1, exemplo: false, servicos: [], despesas: [] }
 const objeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const texto = (v: unknown) => typeof v === 'string'
 const dinheiro = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0
-const data = (v: unknown) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(v)
+const data = (v: unknown) => typeof v === 'string' && dataValida(v)
 
-function validar(v: unknown): Dados | null {
+const servicoValido = (s: unknown): s is Servico =>
+  objeto(s) && texto(s.id) && texto(s.nome) && texto(s.cliente) && data(s.data) &&
+  dinheiro(s.valor) && texto(s.status) && Object.hasOwn(STATUS, s.status as string)
+
+const despesaValida = (d: unknown): d is Despesa =>
+  objeto(d) && texto(d.id) && texto(d.servicoId) && texto(d.categoria) &&
+  texto(d.descricao) && data(d.data) && dinheiro(d.valor)
+
+/** Separa o que é aproveitável. Despesa sem o serviço dela não é. */
+function interpretar(conteudo: string): { dados: Dados; integro: boolean } | null {
+  let v: unknown
+  try {
+    v = JSON.parse(conteudo)
+  } catch {
+    return null
+  }
   if (!objeto(v) || v.versao !== 1 || !Array.isArray(v.servicos) || !Array.isArray(v.despesas)) {
     return null
   }
-  const servicosOk = v.servicos.every(
-    (s) =>
-      objeto(s) && texto(s.id) && texto(s.nome) && texto(s.cliente) && data(s.data) &&
-      dinheiro(s.valor) && texto(s.status) && Object.hasOwn(STATUS, s.status as string),
-  )
-  const despesasOk = v.despesas.every(
-    (d) =>
-      objeto(d) && texto(d.id) && texto(d.servicoId) && texto(d.categoria) &&
-      texto(d.descricao) && data(d.data) && dinheiro(d.valor),
-  )
-  return servicosOk && despesasOk ? ({ ...v, exemplo: v.exemplo === true } as unknown as Dados) : null
-}
-
-function interpretar(conteudo: string): Dados | null {
-  try {
-    return validar(JSON.parse(conteudo))
-  } catch {
-    return null
+  const servicos = v.servicos.filter(servicoValido)
+  const ids = new Set(servicos.map((s) => s.id))
+  const despesas = v.despesas.filter(despesaValida).filter((d) => ids.has(d.servicoId))
+  return {
+    dados: { versao: 1, exemplo: servicos.some(ehExemplo), servicos, despesas },
+    integro:
+      servicos.length === v.servicos.length &&
+      despesas.length === v.despesas.length &&
+      ids.size === servicos.length &&
+      new Set(despesas.map((d) => d.id)).size === despesas.length,
   }
 }
 
@@ -53,14 +61,15 @@ function ler(): Dados {
   try {
     const conteudo = localStorage.getItem(CHAVE)
     if (conteudo === null) return VAZIO
-    const dados = interpretar(conteudo)
-    if (dados) return dados
-    // Conteúdo ilegível: guarda uma cópia antes que a próxima gravação o substitua.
-    localStorage.setItem(CHAVE_RECUPERACAO, conteudo)
+    const lido = interpretar(conteudo)
+    // Um registro com defeito não pode esconder os outros. Guarda uma cópia do
+    // conteúdo original antes que a próxima gravação o substitua.
+    if (!lido?.integro) localStorage.setItem(CHAVE_RECUPERACAO, conteudo)
+    return lido?.dados ?? VAZIO
   } catch {
     // Navegador bloqueou o armazenamento; o erro aparece ao tentar salvar.
+    return VAZIO
   }
-  return VAZIO
 }
 
 let atual = ler()
@@ -78,8 +87,13 @@ if (typeof window !== 'undefined') {
 function gravar(alterar: (dados: Dados) => Dados) {
   // Relê antes de alterar, para não apagar o que outra aba acabou de salvar.
   const novo = alterar(ler())
+  const conteudo = JSON.stringify(novo)
+  // Nunca grava algo que não conseguiria ler depois.
+  if (!interpretar(conteudo)?.integro) {
+    throw new Error('Não foi possível salvar: confira a data e o valor informados.')
+  }
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(novo))
+    localStorage.setItem(CHAVE, conteudo)
   } catch {
     throw new Error('O navegador não permitiu salvar. Saia da navegação anônima ou libere espaço.')
   }
@@ -119,7 +133,12 @@ export const armazenamento = {
 
   salvarDespesa(despesa: Omit<Despesa, 'id'> & { id?: string }) {
     const id = despesa.id ?? novoId()
-    gravar((d) => ({ ...d, despesas: salvarEm(d.despesas, { ...despesa, id }) }))
+    gravar((d) => {
+      if (!d.servicos.some((s) => s.id === despesa.servicoId)) {
+        throw new Error('O serviço desta despesa foi excluído. Escolha outro serviço.')
+      }
+      return { ...d, despesas: salvarEm(d.despesas, { ...despesa, id }) }
+    })
   },
 
   excluirDespesa(id: string) {
@@ -130,16 +149,30 @@ export const armazenamento = {
     gravar(() => ({ versao: 1, exemplo: true, servicos: servicosExemplo, despesas: despesasExemplo }))
   },
 
+  /** Remove só os serviços de exemplo e as despesas deles. O que o usuário cadastrou fica. */
+  removerExemplos() {
+    gravar((d) => {
+      const servicos = d.servicos.filter((s) => !ehExemplo(s))
+      const ids = new Set(servicos.map((s) => s.id))
+      return { ...d, exemplo: false, servicos, despesas: d.despesas.filter((x) => ids.has(x.servicoId)) }
+    })
+  },
+
   apagarTudo() {
     gravar(() => VAZIO)
   },
 
   exportar: () => JSON.stringify(atual, null, 2),
 
-  /** Substitui os dados pelos da cópia. Recusa arquivo inválido sem alterar nada. */
-  importar(conteudo: string) {
-    const dados = interpretar(conteudo)
-    if (!dados) throw new Error('Este arquivo não é uma cópia válida do Meu Serviço.')
-    gravar(() => dados)
+  /** Lê uma cópia sem alterar nada, para o usuário conferir antes de restaurar. */
+  lerCopia(conteudo: string): Dados {
+    const lido = interpretar(conteudo)
+    if (!lido?.integro) throw new Error('Isto não é uma cópia completa do Meu Serviço.')
+    return lido.dados
+  },
+
+  /** Substitui os dados atuais pelos da cópia. */
+  restaurar(copia: Dados) {
+    gravar(() => copia)
   },
 }

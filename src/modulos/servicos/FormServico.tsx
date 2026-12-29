@@ -5,7 +5,7 @@ import { Janela } from '../../componentes/Janela'
 import { armazenamento } from '../../dados/armazenamento'
 import { mensagemDe } from '../../dados/erros'
 import { lerReais, paraCampo } from '../../dominio/financeiro'
-import { hoje } from '../../dominio/periodo'
+import { DATA_MAXIMA, DATA_MINIMA, dataValida, hoje } from '../../dominio/periodo'
 import { STATUS, type Servico, type Status } from '../../dominio/tipos'
 
 interface Props {
@@ -28,7 +28,7 @@ export function FormServico({ servico, aoFechar, aoSalvar }: Props) {
   function salvar(e: FormEvent) {
     e.preventDefault()
     setTentou(true)
-    if (!nome.trim() || centavos === null || !data) return
+    if (!nome.trim() || centavos === null || !dataValida(data)) return
     try {
       aoSalvar(
         armazenamento.salvarServico({
@@ -76,7 +76,9 @@ export function FormServico({ servico, aoFechar, aoSalvar }: Props) {
           <Campo
             rotulo="Data"
             type="date"
-            erro={tentou && !data ? 'Informe a data.' : undefined}
+            min={DATA_MINIMA}
+            max={DATA_MAXIMA}
+            erro={tentou && !dataValida(data) ? 'Informe uma data entre 2000 e 2099.' : undefined}
             value={data}
             onChange={(e) => setData(e.target.value)}
           />

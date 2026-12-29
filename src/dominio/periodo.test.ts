@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { despesasExemplo, servicosExemplo } from '../dados/exemplo'
-import { formatarData, hoje, mesesDisponiveis, mesInicial, resumirMes, ultimoDia } from './periodo'
+import { anosDisponiveis, dataValida, descreverPeriodo, formatarData, hoje, mesesDisponiveis, mesInicial, resumirMes, resumirPeriodo, ultimoDia } from './periodo'
 
 it('reproduz os indicadores do protótipo aprovado', () => {
   const resumo = resumirMes(servicosExemplo, despesasExemplo, '2026-06')
@@ -43,4 +43,26 @@ it('trata datas e meses', () => {
   expect(mesesDisponiveis([], '2026-02-15').slice(0, 3)).toEqual(['2026-02', '2026-01', '2025-12'])
   expect(mesInicial(servicosExemplo, '2026-12-29')).toBe('2026-06')
   expect(mesInicial([], '2026-12-29')).toBe('2026-12')
+})
+
+it.each([
+  ['2026-06-26', true],
+  ['2028-02-29', true],
+  ['2026-02-29', false],
+  ['20260-12-29', false],
+  ['0202-01-01', false],
+  ['', false],
+])('valida a data %j: %j', (data, esperado) => expect(dataValida(data)).toBe(esperado))
+
+it('soma por mês, por ano e em todo o período', () => {
+  const extra = { ...servicosExemplo[1], id: 'x', data: '2025-06-10', valor: 50_000 }
+  const servicos = [...servicosExemplo, extra]
+  const total = (periodo: string) => resumirPeriodo(servicos, despesasExemplo, periodo).faturamento
+  expect([total('2026-06'), total('2026'), total('2025'), total('')]).toEqual([
+    845_000, 845_000, 50_000, 895_000,
+  ])
+  expect(anosDisponiveis(servicos)).toEqual(['2026', '2025'])
+  expect(['2026-06', '2026', ''].map(descreverPeriodo)).toEqual([
+    'junho de 2026', 'Ano de 2026', 'Todo o período',
+  ])
 })

@@ -10,6 +10,16 @@ export function hoje(agora = new Date()): string {
   return `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`
 }
 
+export const DATA_MINIMA = '2000-01-01'
+export const DATA_MAXIMA = '2099-12-31'
+
+/** Data real entre 2000 e 2099. O campo de data do navegador aceita anos como 20260. */
+export function dataValida(data: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data < DATA_MINIMA || data > DATA_MAXIMA) return false
+  const lida = new Date(`${data}T00:00:00Z`)
+  return !Number.isNaN(lida.getTime()) && lida.toISOString().startsWith(data)
+}
+
 const partes = (mes: Mes) => mes.split('-').map(Number) as [number, number]
 
 export const ultimoDia = (mes: Mes) => {
@@ -52,29 +62,50 @@ export interface Semana extends ResumoFinanceiro {
   rotulo: string
 }
 
+/** "2026-06" (mês), "2026" (ano) ou "" (todo o período). */
+export type Periodo = string
+
+export function descreverPeriodo(periodo: Periodo): string {
+  if (periodo === '') return 'Todo o período'
+  if (periodo.length === 4) return `Ano de ${periodo}`
+  return `${nomeMes(periodo)} de ${anoMes(periodo)}`
+}
+
+/** Anos com serviços, do mais recente para o mais antigo. */
+export const anosDisponiveis = (servicos: readonly Servico[]) =>
+  [...new Set(servicos.map((s) => s.data.slice(0, 4)))].sort().reverse()
+
+/** Só serviços concluídos entram nos indicadores, com as despesas ligadas a eles. */
+export function resumirPeriodo(
+  servicos: readonly Servico[],
+  despesas: readonly Despesa[],
+  periodo: Periodo,
+): ResumoFinanceiro & { servicos: Servico[]; concluidos: Servico[] } {
+  const doPeriodo = ordenarRecentes(servicos.filter((s) => s.data.startsWith(periodo)))
+  const concluidos = doPeriodo.filter((s) => s.status === 'concluido')
+  return { servicos: doPeriodo, concluidos, ...resumirServicos(concluidos, despesas) }
+}
+
+export function resumirServicos(servicos: readonly Servico[], despesas: readonly Despesa[]) {
+  const ids = new Set(servicos.map((s) => s.id))
+  return calcularResumo(
+    servicos.map((s) => s.valor),
+    despesas.filter((d) => ids.has(d.servicoId)).map((d) => d.valor),
+  )
+}
+
 export interface ResumoDoMes extends ResumoFinanceiro {
   servicos: Servico[]
   concluidos: number
   semanas: Semana[]
 }
 
-/** Só serviços concluídos entram nos indicadores, com as despesas ligadas a eles. */
 export function resumirMes(
   servicos: readonly Servico[],
   despesas: readonly Despesa[],
   mes: Mes,
 ): ResumoDoMes {
-  const doMes = ordenarRecentes(servicos.filter((s) => s.data.startsWith(mes)))
-  const concluidos = doMes.filter((s) => s.status === 'concluido')
-
-  const resumir = (lista: Servico[]) => {
-    const ids = new Set(lista.map((s) => s.id))
-    return calcularResumo(
-      lista.map((s) => s.valor),
-      despesas.filter((d) => ids.has(d.servicoId)).map((d) => d.valor),
-    )
-  }
-
+  const { concluidos, ...resumo } = resumirPeriodo(servicos, despesas, mes)
   const abreviado = nomeMes(mes).slice(0, 3)
   const semanas = [
     [1, 7],
@@ -83,13 +114,13 @@ export function resumirMes(
     [22, ultimoDia(mes)],
   ].map(([inicio, fim]) => ({
     rotulo: `${doisDigitos(inicio)}–${doisDigitos(fim)} ${abreviado}`,
-    ...resumir(
+    ...resumirServicos(
       concluidos.filter((s) => {
         const dia = Number(s.data.slice(8))
         return dia >= inicio && dia <= fim
       }),
+      despesas,
     ),
   }))
-
-  return { servicos: doMes, concluidos: concluidos.length, semanas, ...resumir(concluidos) }
+  return { ...resumo, concluidos: concluidos.length, semanas }
 }

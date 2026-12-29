@@ -46,16 +46,63 @@ it('não perde o que outra aba salvou', async () => {
   expect((await abrir()).obter().servicos).toHaveLength(2)
 })
 
-it('restaura uma cópia e recusa arquivo inválido sem alterar nada', async () => {
+it('confere e restaura uma cópia, e recusa cópia inválida sem alterar nada', async () => {
   const a = await abrir()
-  a.salvarServico(servico)
+  const id = a.salvarServico(servico)
+  a.salvarDespesa({ ...despesa, servicoId: id })
+  const antes = a.obter()
   const copia = a.exportar()
   a.apagarTudo()
-  a.importar(copia)
-  expect(a.obter().servicos).toHaveLength(1)
-  expect(() => a.importar('{"versao":1,"servicos":[{}],"despesas":[]}')).toThrow('cópia válida')
-  expect(() => a.importar('lixo')).toThrow('cópia válida')
-  expect(a.obter().servicos).toHaveLength(1)
+  const lida = a.lerCopia(copia)
+  expect(a.obter().servicos).toEqual([])
+  a.restaurar(lida)
+  expect(a.obter()).toEqual(antes)
+
+  const orfa = JSON.stringify({ ...antes, servicos: [] })
+  const repetido = JSON.stringify({ ...antes, servicos: [...antes.servicos, ...antes.servicos] })
+  for (const ruim of ['lixo', '{"versao":1,"servicos":[{}],"despesas":[]}', orfa, repetido]) {
+    expect(() => a.lerCopia(ruim)).toThrow('cópia completa')
+  }
+  expect(a.obter()).toEqual(antes)
+})
+
+it('recusa data inválida sem afetar os registros salvos', async () => {
+  const a = await abrir()
+  a.salvarServico(servico)
+  expect(() => a.salvarServico({ ...servico, data: '20260-12-29' })).toThrow('confira a data')
+  expect((await abrir()).obter().servicos).toHaveLength(1)
+})
+
+it('um registro com defeito, criado na versão 0.1.0, não esconde os outros', async () => {
+  const conteudo = JSON.stringify({
+    versao: 1,
+    exemplo: false,
+    servicos: [{ ...servico, id: 'bom' }, { ...servico, id: 'ruim', data: '20260-12-29' }],
+    despesas: [],
+  })
+  memoria.set('meu-servico:dados', conteudo)
+  expect((await abrir()).obter().servicos.map((s) => s.id)).toEqual(['bom'])
+  expect(memoria.get('meu-servico:recuperacao')).toBe(conteudo)
+})
+
+it('não cria despesa para serviço excluído em outra aba', async () => {
+  const aba1 = await abrir()
+  const id = aba1.salvarServico(servico)
+  const aba2 = await abrir()
+  aba1.excluirServico(id)
+  expect(() => aba2.salvarDespesa({ ...despesa, servicoId: id })).toThrow('foi excluído')
+  expect((await abrir()).obter().despesas).toEqual([])
+})
+
+it('remove só os exemplos e mantém o que o usuário cadastrou', async () => {
+  const a = await abrir()
+  a.carregarExemplo()
+  const id = a.salvarServico(servico)
+  a.salvarDespesa({ ...despesa, servicoId: id })
+  expect(a.obter().servicos).toHaveLength(14)
+  a.removerExemplos()
+  expect(a.obter()).toMatchObject({ exemplo: false, servicos: [{ id }], despesas: [{ servicoId: id }] })
+  expect(a.obter().despesas).toHaveLength(1)
 })
 
 it('guarda uma cópia quando os dados salvos estão ilegíveis', async () => {
