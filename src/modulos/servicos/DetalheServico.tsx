@@ -11,7 +11,7 @@ import { armazenamento } from '../../dados/armazenamento'
 import { useDados } from '../../dados/useDados'
 import { calcularResumo, formatarMargem, formatarReais } from '../../dominio/financeiro'
 import { formatarData } from '../../dominio/periodo'
-import { nomeCategoria, type Despesa } from '../../dominio/tipos'
+import { nomeCategoria, tituloDespesa, type Despesa } from '../../dominio/tipos'
 import { useFormularios } from '../../layout/formularios'
 
 export function DetalheServico() {
@@ -109,23 +109,22 @@ export function DetalheServico() {
             {despesas.map((d) => (
               <li key={d.id} className="flex items-center gap-1 border-b border-borda py-2 last:border-0">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{nomeCategoria(d.categoria)}</p>
-                  <p className="text-apoio break-words text-secundario">
-                    {formatarData(d.data)}
-                    {d.descricao && ` · ${d.descricao}`}
+                  <p className="font-semibold break-words">{tituloDespesa(d)}</p>
+                  <p className="text-apoio text-secundario">
+                    {formatarData(d.data)} · {nomeCategoria(d.categoria)}
                   </p>
                 </div>
                 <p className="px-2 font-semibold whitespace-nowrap">{formatarReais(d.valor)}</p>
                 <button
                   type="button"
-                  aria-label={`Editar despesa ${nomeCategoria(d.categoria)}`}
+                  aria-label={`Editar: ${tituloDespesa(d)}, ${nomeCategoria(d.categoria)}`}
                   onClick={() => abrirDespesa(d)}
                   className="grid size-11 place-items-center rounded-controle text-secundario hover:bg-cinza-claro">
                   <Pencil size={16} />
                 </button>
                 <button
                   type="button"
-                  aria-label={`Excluir despesa ${nomeCategoria(d.categoria)}`}
+                  aria-label={`Excluir: ${tituloDespesa(d)}, ${nomeCategoria(d.categoria)}`}
                   onClick={() => setExcluir(d)}
                   className="grid size-11 place-items-center rounded-controle text-vermelho hover:bg-vermelho-claro">
                   <Trash2 size={16} />
@@ -155,7 +154,7 @@ export function DetalheServico() {
       {excluir && excluir !== 'servico' && (
         <Confirmacao
           titulo="Excluir despesa?"
-          texto={`${nomeCategoria(excluir.categoria)}, ${formatarReais(excluir.valor)}. Não dá para desfazer.`}
+          texto={`${tituloDespesa(excluir)} (${nomeCategoria(excluir.categoria)}), ${formatarReais(excluir.valor)}. Não dá para desfazer.`}
           acao="Excluir despesa"
           aoFechar={() => setExcluir(null)}
           aoConfirmar={() => armazenamento.excluirDespesa(excluir.id)}

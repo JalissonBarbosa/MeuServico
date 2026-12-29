@@ -38,3 +38,8 @@ export const CATEGORIAS = {
 } as const
 
 export const nomeCategoria = (id: string) => CATEGORIAS[id as keyof typeof CATEGORIAS] ?? id
+
+export const SEM_DESCRICAO = 'Despesa sem descrição'
+
+/** O que identifica a despesa na tela: aquilo que foi comprado ou pago, não a categoria. */
+export const tituloDespesa = (despesa: Despesa) => despesa.descricao.trim() || SEM_DESCRICAO

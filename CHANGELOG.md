@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.2.1 — 29/12/2026
+
+- Nas despesas do serviço, a descrição do que foi comprado ou pago aparece em destaque, com data e categoria abaixo.
+- Despesas antigas sem descrição aparecem como "Despesa sem descrição". Nenhum registro foi alterado.
+
 ## 0.2.0 — 29/12/2026
 
 - **Correção grave:** uma data com ano de 5 algarismos fazia todos os registros sumirem ao reabrir. Agora ela é recusada, e um registro com defeito não esconde os demais.
